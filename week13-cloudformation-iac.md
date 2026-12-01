@@ -34,7 +34,7 @@ From an operational standpoint, AWS CloudFormation's automatic rollback prevente
 
 ### Summary
 
-This investigation centered on an AWS CloudFormation deployment failure involving an Amazon EC2 instance and a security group defined within the bps-web-dev.yaml template. The deployment relied on Infrastructure as Code (IaC) practices, where resources, parameters, and dependencies were defined in a reusable CloudFormation template. The analysis correlated the template with the deployment history and stack events to determine that the `WebServer` resource failed because the `WebAmiId` parameter referenced an AMI value that could not be found. CloudFormation recorded the failure through stack events and automatically initiated rollback, demonstrating how template definitions, parameter values, resource dependencies, and stack lifecycle operations interact during
+This investigation centered on an AWS CloudFormation deployment failure involving an Amazon EC2 instance and a security group defined within the bps-web-dev.yaml template. The deployment relied on Infrastructure as Code (IaC) practices, where resources, parameters, and dependencies were defined in a reusable CloudFormation template. The analysis correlated the template with the deployment history and stack events to determine that the `WebServer` resource failed because the `WebAmiId` parameter referenced an AMI value that could not be found. CloudFormation recorded the failure through stack events and automatically initiated rollback, demonstrating how template definitions, parameter values, resource dependencies, and stack lifecycle operations interact during automated infrastructure deployments.
 
 ## Virtualization Connection
 
