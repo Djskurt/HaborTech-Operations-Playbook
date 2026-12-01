@@ -660,17 +660,72 @@ When CloudFormation attempted to create the EC2 instance, Amazon EC2 returned `I
 A similar failure condition was reproduced in the Learner Lab by intentionally supplying an invalid AMI identifier within a CloudFormation template. CloudFormation successfully processed the template but the EC2 instance resource entered `CREATE_FAILED` after EC2 rejected the invalid AMI value. After correcting the AMI source using AWS Systems Manager Parameter Store, the redeployed stack successfully reached `CREATE_COMPLETE`. The validation exercise produced the same failure pattern observed in the HarborTech evidence and confirmed that an invalid AMI reference is sufficient to trigger stack rollback during EC2 instance creation.
 
 ## Recommendation
-Recommend the next operational action supported by the evidence.
 
+The next operational action is to **update the CloudFormation deployment process to use a validated and approved AMI source before attempting additional deployments across client accounts**. The evidence shows that the deployment failed because the `WebServer` resource referenced the `WebAmiId` parameter value `ami-0ab19379d1cbdcb2b`, which Amazon EC2 could not locate. This caused the resource to enter `CREATE_FAILED` and triggered automatic stack rollback.
+
+Rather than redesigning the template, HarborTech should maintain the existing Infrastructure as Code structure and correct the image source used by the `WebAmiId` parameter. This represents the smallest change necessary to restore deployment functionality while preserving template standardization for future deployments. The evidence does not indicate a problem with the security group, CloudFormation syntax, resource dependencies, or stack logic. The failure was limited to the AMI value supplied to the EC2 instance definition.
+
+Before deploying the template to additional client accounts, HarborTech should validate the corrected AMI source in a controlled environment and review the resulting stack events to confirm successful completion. This approach reduces the risk of reproducing the same deployment failure across approximately twenty client accounts and supports the client's objective of using CloudFormation to deliver consistent, repeatable infrastructure deployments at scale.
 
 ## Escalation Notes
-Document any suspected unauthorized activity, production configuration change, security concern, or unresolved condition that requires escalation.
-If no escalation is required, state that clearly.
+
+Escalation is recommended because the failed deployment template is intended to be replicated across approximately twenty client accounts. The evidence shows that the `WebServer` resource failed because the `WebAmiId` parameter referenced an AMI value that could not be found, resulting in an `InvalidAMIID.NotFound` error and causing the stack to enter rollback. If the same deployment configuration is used without correction, the failure could be reproduced across additional client environments. 
+
+As a Cloud Operations Intern, I do not have authority to modify production deployment standards, approve CloudFormation templates, or authorize large-scale deployments. My responsibility is to document the observed failure, identify the supported root cause, and escalate the findings to the appropriate cloud engineering or infrastructure team for review. The evidence supports escalation for template validation and deployment approval before the solution is used in additional client accounts.
+
+### Escalation Items
+
+- Review the `WebAmiId` source used by the CloudFormation template.
+- Validate that the approved AMI reference is available in the intended deployment Region.
+- Confirm deployment success in a controlled validation environment before broader adoption.
+- Review template deployment procedures before replicating the environment across approximately twenty client accounts.
+
+### Supported Escalation Reason
+
+The escalation is preventative rather than security-related. No evidence of unauthorized activity, account compromise, malicious actions, or policy violations was identified during the investigation. The escalation is required because the deployment standard contains a configuration issue that could affect future multi-account deployments if not corrected before wider use. 
 
 ## Lessons Learned
-Explain what Week 13 taught you about 
+
+Week 13 reinforced the importance of reviewing deployment evidence before making changes to cloud infrastructure. The investigation demonstrated that CloudFormation stack events, deployment records, and Infrastructure as Code templates provide sufficient evidence to identify deployment failures without requiring access to a running environment. By reconstructing the timeline from the provided CloudFormation events, I was able to determine exactly which resource failed, when it failed, and why the stack entered rollback. 【1-73de93】【2-30ab5c】
+
+This exercise also strengthened my understanding of Infrastructure as Code (IaC) and how CloudFormation uses parameters, resource references, dependencies, and stack events to manage deployments. A single incorrect parameter value was enough to prevent the deployment from succeeding, even though the overall template structure was valid. This emphasized the importance of validating configuration values, especially when templates are intended to be reused across multiple environments. 【1-73de93】【2-30ab5c】
+
+The Learner Lab validation demonstrated how CloudFormation records deployment activity and automatically performs rollback when a critical resource fails. Reproducing the failure using an intentionally invalid AMI and then correcting the source definition confirmed that Infrastructure as Code troubleshooting should focus on evidence collected from stack events rather than assumptions about the environment. The successful deployment following the template correction showed the value of testing and validating Infrastructure as Code changes before deploying them broadly. 
+
+Finally, Week 13 highlighted the relationship between governance and Infrastructure as Code. Governance requirements such as approved operating system images, ownership standards, and consistent deployment configurations become more effective when they are enforced directly within CloudFormation templates. By embedding governance standards into reusable templates, organizations can improve consistency, reduce manual configuration errors, and support repeatable deployments across multiple client accounts.
 
 ## Professional Vocabulary
-Define the important Week 13 terms in your own words.
-Include terms such as:
+
+### Infrastructure as Code (IaC)
+A method of creating and managing cloud infrastructure through code files instead of manually configuring resources through the AWS console.
+
+### AWS CloudFormation
+An AWS service that uses templates to automatically create, update, and delete cloud infrastructure.
+
+### CloudFormation Template
+A YAML or JSON file that defines the infrastructure, settings, and configuration CloudFormation will deploy.
+
+### Stack
+A collection of AWS infrastructure components created and managed together by CloudFormation.
+
+### Stack Event
+A record of actions CloudFormation performs during deployment, updates, rollback operations, or deletion of a stack.
+
+### Parameter
+A value supplied to a CloudFormation template that can be referenced throughout the deployment.
+
+### Resource Dependency
+A relationship where one component must exist before another component can be created.
+
+### Stack Rollback
+The process CloudFormation uses to remove deployed infrastructure and return the environment to its previous state after a deployment failure.
+
+### Deployment Validation
+The process of reviewing deployment results and stack events to verify that infrastructure was deployed successfully and configured correctly.
+
+### Configuration Standardization
+The practice of using consistent settings and definitions so infrastructure is deployed the same way every time.
+
+### Template Validation
+The process of reviewing and testing a CloudFormation template to verify that its configuration, parameters, and dependencies are correct before deployment.
 
