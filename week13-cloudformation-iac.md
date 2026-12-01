@@ -40,9 +40,9 @@ This investigation centered on an AWS CloudFormation deployment failure involvin
 
 CloudFormation extends the concepts of virtualization by allowing infrastructure resources to be defined, deployed, and managed through code rather than manually configured through a management console. Traditional virtualization platforms create virtual machines from predefined templates, while Infrastructure as Code (IaC) uses CloudFormation templates to provision and configure entire environments consisting of compute, networking, security, and supporting resources.
 
-In this investigation, the CloudFormation template defined a virtual server (`WebServer`), a security group (`WebSecurityGroup`), deployment parameters, and outputs as part of a repeatable infrastructure definition. Rather than manually creating and configuring an Amazon EC2 instance, CloudFormation used the template to automate resource deployment. When the deployment encountered an invalid AMI reference, CloudFormation detected the error, recorded the failure in stack events, and automatically rolled back the deployment. This demonstrates how virtualization and automation work together to improve consistency, governance, and repeatability while reducing manual administrative effort. 【1-aef77b】【2-bf56dc】
+In this investigation, the CloudFormation template defined a virtual server (`WebServer`), a security group (`WebSecurityGroup`), deployment parameters, and outputs as part of a repeatable infrastructure definition. Rather than manually creating and configuring an Amazon EC2 instance, CloudFormation used the template to automate resource deployment. When the deployment encountered an invalid AMI reference, CloudFormation detected the error, recorded the failure in stack events, and automatically rolled back the deployment. This demonstrates how virtualization and automation work together to improve consistency, governance, and repeatability while reducing manual administrative effort. 
 
-The investigation also demonstrated that virtualization alone does not guarantee successful deployments. The underlying virtual machine depended on a valid Amazon Machine Image (AMI) value provided through the `WebAmiId` parameter. Although the infrastructure definition was automated, an incorrect parameter value still prevented the virtual resource from being created successfully. This highlights the importance of governance, template validation, and configuration management when deploying virtualized infrastructure through Infrastructure as Code. 【1-aef77b】【2-bf56dc】
+The investigation also demonstrated that virtualization alone does not guarantee successful deployments. The underlying virtual machine depended on a valid Amazon Machine Image (AMI) value provided through the `WebAmiId` parameter. Although the infrastructure definition was automated, an incorrect parameter value still prevented the virtual resource from being created successfully. This highlights the importance of governance, template validation, and configuration management when deploying virtualized infrastructure through Infrastructure as Code. 
 
 ## Evidence Reviewed
 
@@ -61,7 +61,7 @@ The provided evidence was used to determine what occurred in the client environm
 
 **File:** bps-web-dev.yaml 【1-9aebaf】
 
-The supplied CloudFormation template defined a governed web environment containing a security group and EC2 instance. The `WebServer` resource referenced the `WebAmiId` parameter to determine which Amazon Machine Image (AMI) would be used during deployment. 【1-9aebaf】
+The supplied CloudFormation template defined a governed web environment containing a security group and EC2 instance. The `WebServer` resource referenced the `WebAmiId` parameter to determine which Amazon Machine Image (AMI) would be used during deployment. 
 
 ```yaml
 AWSTemplateFormatVersion: '2010-09-09'
@@ -121,7 +121,7 @@ Outputs:
 
 ### Deployment Record
 
-The deployment record supplied with the ticket identified the stack configuration used during the failed deployment. 【2-be4fc1】
+The deployment record supplied with the ticket identified the stack configuration used during the failed deployment.
 
 ```text
 Stack Name: bps-web-dev
@@ -137,7 +137,7 @@ OwnerTag = cloudops
 
 ### CloudFormation Stack Events
 
-**File:** bps-web-dev-events.log 【2-be4fc1】
+**File:** bps-web-dev-events.log 
 
 ```text
 14:21:28 CREATE_IN_PROGRESS bps-web-dev
@@ -174,12 +174,12 @@ The following resource(s) failed to create:
 The provided evidence establishes the incident timeline and root cause investigation:
 
 - The stack deployment began successfully. 【2-be4fc1】
-- The `WebSecurityGroup` resource was created successfully. 【2-be4fc1】
-- The `WebServer` EC2 resource entered `CREATE_FAILED`. 【2-be4fc1】
-- AWS returned `InvalidAMIID.NotFound` for the supplied AMI value `ami-0ab19379d1cbdcb2b`. 【2-be4fc1】
-- CloudFormation automatically initiated rollback. 【2-be4fc1】
-- Previously created resources were deleted. 【2-be4fc1】
-- The stack reached `ROLLBACK_COMPLETE`. 【2-be4fc1】
+- The `WebSecurityGroup` resource was created successfully. 
+- The `WebServer` EC2 resource entered `CREATE_FAILED`. 
+- AWS returned `InvalidAMIID.NotFound` for the supplied AMI value `ami-0ab19379d1cbdcb2b`. 
+- CloudFormation automatically initiated rollback. 
+- Previously created resources were deleted. 
+- The stack reached `ROLLBACK_COMPLETE`. 
 
 ---
 
@@ -500,7 +500,7 @@ The Learner Lab results were not used to determine what occurred in the Bright P
 
 ### Incident Window
 
-The deployment failure occurred between **14:21:28 and 14:22:09** during the creation of the bps-web-dev CloudFormation stack in **us-west-2**. During this period, CloudFormation attempted to create the stack resources, encountered a failure while creating the EC2 instance, and automatically performed rollback operations until the stack reached `ROLLBACK_COMPLETE`. 【1-6f624f】
+The deployment failure occurred between **14:21:28 and 14:22:09** during the creation of the bps-web-dev CloudFormation stack in **us-west-2**. During this period, CloudFormation attempted to create the stack resources, encountered a failure while creating the EC2 instance, and automatically performed rollback operations until the stack reached `ROLLBACK_COMPLETE`. 
 
 ---
 
@@ -516,7 +516,7 @@ bps-web-dev
 User Initiated
 ```
 
-This event marks the start of the deployment operation. 【1-6f624f】
+This event marks the start of the deployment operation. 
 
 ---
 
@@ -530,7 +530,7 @@ WebSecurityGroup
 Resource creation initiated
 ```
 
-The stack successfully processed the template and began provisioning resources. 【1-6f624f】
+The stack successfully processed the template and began provisioning resources. 
 
 ---
 
@@ -543,7 +543,7 @@ CREATE_COMPLETE
 WebSecurityGroup
 ```
 
-This confirms that CloudFormation successfully interpreted the template structure and that the security group definition itself did not contribute to the deployment failure. 【1-6f624f】
+This confirms that CloudFormation successfully interpreted the template structure and that the security group definition itself did not contribute to the deployment failure. 
 
 ---
 
@@ -596,7 +596,7 @@ The following resource(s) failed to create:
 [WebServer]
 ```
 
-This event confirms that the stack failure originated from the `WebServer` resource rather than another resource within the template. 【1-6f624f】
+This event confirms that the stack failure originated from the `WebServer` resource rather than another resource within the template. 
 
 ---
 
@@ -609,7 +609,7 @@ DELETE_IN_PROGRESS
 WebSecurityGroup
 ```
 
-Since stack creation failed, CloudFormation automatically removed resources that had been successfully created earlier in the deployment process. 【1-6f624f】
+Since stack creation failed, CloudFormation automatically removed resources that had been successfully created earlier in the deployment process. 
 
 ---
 
@@ -622,7 +622,7 @@ DELETE_COMPLETE
 WebSecurityGroup
 ```
 
-This returned the environment to its pre-deployment state. 【1-6f624f】
+This returned the environment to its pre-deployment state. 
 
 ---
 
@@ -635,8 +635,7 @@ ROLLBACK_COMPLETE
 bps-web-dev
 ```
 
-No infrastructure remained deployed after rollback completed. 【1-6f624f】
-
+No infrastructure remained deployed after rollback completed. 
 ---
 
 ### Evidence Correlation
@@ -653,7 +652,7 @@ The deployment record shows that the supplied value for `WebAmiId` was:
 ami-0ab19379d1cbdcb2b
 ```
 
-When CloudFormation attempted to create the EC2 instance, Amazon EC2 returned `InvalidAMIID.NotFound`, indicating that the AMI could not be located. The stack events identify this failure at the exact point the `WebServer` resource entered `CREATE_FAILED`, after which CloudFormation automatically initiated rollback. Correlating the template, deployment record, and stack events demonstrates that the deployment failed because the AMI value supplied through the `WebAmiId` parameter could not be resolved by EC2. The evidence does not indicate a syntax error, security group issue, dependency failure, or CloudFormation service malfunction. 【2-bdf31a】【1-6f624f】
+When CloudFormation attempted to create the EC2 instance, Amazon EC2 returned `InvalidAMIID.NotFound`, indicating that the AMI could not be located. The stack events identify this failure at the exact point the `WebServer` resource entered `CREATE_FAILED`, after which CloudFormation automatically initiated rollback. Correlating the template, deployment record, and stack events demonstrates that the deployment failed because the AMI value supplied through the `WebAmiId` parameter could not be resolved by EC2. The evidence does not indicate a syntax error, security group issue, dependency failure, or CloudFormation service malfunction. 
 
 ### Learner Lab Validation Correlation
 
