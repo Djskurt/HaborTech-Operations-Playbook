@@ -59,7 +59,7 @@ The provided evidence was used to determine what occurred in the client environm
 
 ### CloudFormation Template
 
-**File:** bps-web-dev.yaml 【1-9aebaf】
+**File:** bps-web-dev.yaml 
 
 The supplied CloudFormation template defined a governed web environment containing a security group and EC2 instance. The `WebServer` resource referenced the `WebAmiId` parameter to determine which Amazon Machine Image (AMI) would be used during deployment. 
 
@@ -173,7 +173,7 @@ The following resource(s) failed to create:
 
 The provided evidence establishes the incident timeline and root cause investigation:
 
-- The stack deployment began successfully. 【2-be4fc1】
+- The stack deployment began successfully. 
 - The `WebSecurityGroup` resource was created successfully. 
 - The `WebServer` EC2 resource entered `CREATE_FAILED`. 
 - AWS returned `InvalidAMIID.NotFound` for the supplied AMI value `ami-0ab19379d1cbdcb2b`. 
