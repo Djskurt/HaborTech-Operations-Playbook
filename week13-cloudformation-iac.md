@@ -563,8 +563,6 @@ The `WebServer` resource referenced the `WebAmiId` parameter specified in the de
 ami-0ab19379d1cbdcb2b
 ```
 
-【2-bdf31a】【1-6f624f】
-
 ---
 
 #### 14:21:54 - First Meaningful Failure Occurs
