@@ -490,7 +490,7 @@ The validation environment was successfully removed and no cloud resources remai
 
 ## Evidence Correlation Summary
 
-The provided HarborTech evidence established the actual client incident. The CloudFormation template, deployment record, and stack events demonstrated that the `WebServer` resource failed because the AMI value supplied through the `WebAmiId` parameter could not be found. AWS returned an `InvalidAMIID.NotFound` error, causing CloudFormation to initiate rollback and ultimately reach `ROLLBACK_COMPLETE`. 【1-9aebaf】【2-be4fc1】
+The provided HarborTech evidence established the actual client incident. The CloudFormation template, deployment record, and stack events demonstrated that the `WebServer` resource failed because the AMI value supplied through the `WebAmiId` parameter could not be found. AWS returned an `InvalidAMIID.NotFound` error, causing CloudFormation to initiate rollback and ultimately reach `ROLLBACK_COMPLETE`. 
 
 The Learner Lab evidence was collected independently through AWS CloudShell to validate the troubleshooting methodology. An intentionally invalid AMI value was introduced into a CloudFormation template to reproduce a similar deployment failure. The resulting CloudFormation events showed a `CREATE_FAILED` state for the EC2 instance followed by automatic rollback. After correcting the AMI source by using AWS Systems Manager Parameter Store, the deployment completed successfully and the EC2 instance was provisioned.
 
@@ -578,7 +578,7 @@ The image id '[ami-0ab19379d1cbdcb2b]' does not exist
 Error Code: InvalidAMIID.NotFound)
 ```
 
-This is the first meaningful failure in the deployment sequence and represents the root cause event. AWS was unable to locate the AMI referenced by the `WebAmiId` parameter, preventing EC2 instance creation. 【1-6f624f】
+This is the first meaningful failure in the deployment sequence and represents the root cause event. AWS was unable to locate the AMI referenced by the `WebAmiId` parameter, preventing EC2 instance creation. 
 
 ---
 
