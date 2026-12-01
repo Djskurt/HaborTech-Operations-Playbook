@@ -500,6 +500,166 @@ The Learner Lab results were not used to determine what occurred in the Bright P
 
 ## Operational Analysis
 
+### Incident Window
+
+The deployment failure occurred between **14:21:28 and 14:22:09** during the creation of the bps-web-dev CloudFormation stack in **us-west-2**. During this period, CloudFormation attempted to create the stack resources, encountered a failure while creating the EC2 instance, and automatically performed rollback operations until the stack reached `ROLLBACK_COMPLETE`. 【1-6f624f】
+
+---
+
+### Timeline Reconstruction
+
+#### 14:21:28 - Stack Creation Initiated
+
+CloudFormation began creating the bps-web-dev stack.
+
+```text
+CREATE_IN_PROGRESS
+bps-web-dev
+User Initiated
+```
+
+This event marks the start of the deployment operation. 【1-6f624f】
+
+---
+
+#### 14:21:31 - Security Group Creation Begins
+
+CloudFormation initiated creation of the `WebSecurityGroup` resource.
+
+```text
+CREATE_IN_PROGRESS
+WebSecurityGroup
+Resource creation initiated
+```
+
+The stack successfully processed the template and began provisioning resources. 【1-6f624f】
+
+---
+
+#### 14:21:48 - Security Group Successfully Created
+
+The `WebSecurityGroup` resource completed successfully.
+
+```text
+CREATE_COMPLETE
+WebSecurityGroup
+```
+
+This confirms that CloudFormation successfully interpreted the template structure and that the security group definition itself did not contribute to the deployment failure. 【1-6f624f】
+
+---
+
+#### 14:21:50 - EC2 Instance Creation Begins
+
+CloudFormation initiated creation of the `WebServer` resource.
+
+```text
+CREATE_IN_PROGRESS
+WebServer
+Resource creation initiated
+```
+
+The `WebServer` resource referenced the `WebAmiId` parameter specified in the deployment record. The supplied value was:
+
+```text
+ami-0ab19379d1cbdcb2b
+```
+
+【2-bdf31a】【1-6f624f】
+
+---
+
+#### 14:21:54 - First Meaningful Failure Occurs
+
+The `WebServer` resource entered `CREATE_FAILED`.
+
+```text
+CREATE_FAILED
+WebServer
+
+The image id '[ami-0ab19379d1cbdcb2b]' does not exist
+(Service: AmazonEC2; Status Code: 400;
+Error Code: InvalidAMIID.NotFound)
+```
+
+This is the first meaningful failure in the deployment sequence and represents the root cause event. AWS was unable to locate the AMI referenced by the `WebAmiId` parameter, preventing EC2 instance creation. 【1-6f624f】
+
+---
+
+#### 14:21:55 - Automatic Stack Rollback Begins
+
+CloudFormation entered rollback mode immediately following the failed EC2 deployment.
+
+```text
+ROLLBACK_IN_PROGRESS
+bps-web-dev
+
+The following resource(s) failed to create:
+[WebServer]
+```
+
+This event confirms that the stack failure originated from the `WebServer` resource rather than another resource within the template. 【1-6f624f】
+
+---
+
+#### 14:21:58 - Resource Cleanup Begins
+
+CloudFormation began removing previously created resources.
+
+```text
+DELETE_IN_PROGRESS
+WebSecurityGroup
+```
+
+Since stack creation failed, CloudFormation automatically removed resources that had been successfully created earlier in the deployment process. 【1-6f624f】
+
+---
+
+#### 14:22:07 - Security Group Deleted
+
+The security group cleanup operation completed successfully.
+
+```text
+DELETE_COMPLETE
+WebSecurityGroup
+```
+
+This returned the environment to its pre-deployment state. 【1-6f624f】
+
+---
+
+#### 14:22:09 - Rollback Completed
+
+The stack reached its final state.
+
+```text
+ROLLBACK_COMPLETE
+bps-web-dev
+```
+
+No infrastructure remained deployed after rollback completed. 【1-6f624f】
+
+---
+
+### Evidence Correlation
+
+The CloudFormation template defined the `WebServer` resource to obtain its AMI through the `WebAmiId` parameter:
+
+```yaml
+ImageId: !Ref WebAmiId
+```
+
+The deployment record shows that the supplied value for `WebAmiId` was:
+
+```text
+ami-0ab19379d1cbdcb2b
+```
+
+When CloudFormation attempted to create the EC2 instance, Amazon EC2 returned `InvalidAMIID.NotFound`, indicating that the AMI could not be located. The stack events identify this failure at the exact point the `WebServer` resource entered `CREATE_FAILED`, after which CloudFormation automatically initiated rollback. Correlating the template, deployment record, and stack events demonstrates that the deployment failed because the AMI value supplied through the `WebAmiId` parameter could not be resolved by EC2. The evidence does not indicate a syntax error, security group issue, dependency failure, or CloudFormation service malfunction. 【2-bdf31a】【1-6f624f】
+
+### Learner Lab Validation Correlation
+
+A similar failure condition was reproduced in the Learner Lab by intentionally supplying an invalid AMI identifier within a CloudFormation template. CloudFormation successfully processed the template but the EC2 instance resource entered `CREATE_FAILED` after EC2 rejected the invalid AMI value. After correcting the AMI source using AWS Systems Manager Parameter Store, the redeployed stack successfully reached `CREATE_COMPLETE`. The validation exercise produced the same failure pattern observed in the HarborTech evidence and confirmed that an invalid AMI reference is sufficient to trigger stack rollback during EC2 instance creation.
 
 ## Recommendation
 Recommend the next operational action supported by the evidence.
