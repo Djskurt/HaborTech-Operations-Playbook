@@ -48,20 +48,22 @@ The investigation also demonstrated that virtualization alone does not guarantee
 
 ## Evidence Reviewed
 
-This investigation used two separate evidence sources:
+This investigation used two distinct sources of evidence:
 
-1. **Provided HarborTech evidence** supplied with TKT-2026-0013.
-2. **AWS CloudShell evidence** collected in the Learner Lab to reproduce, validate, and correct the identified failure.
+1. **Provided HarborTech Evidence** supplied with TKT-2026-0013.
+2. **Learner Lab CLI Evidence** collected through AWS CloudShell to reproduce, validate, and remediate the identified failure.
+
+The provided evidence was used to determine what occurred in the client environment. The Learner Lab evidence was used to validate the troubleshooting process and confirm the corrective action through direct observation.
 
 ---
 
-### Provided HarborTech Evidence
+## Provided HarborTech Evidence
 
-#### CloudFormation Template
+### CloudFormation Template
 
-**File:** bps-web-dev.yaml 【1-88d46b】
+**File:** bps-web-dev.yaml 【1-9aebaf】
 
-The provided template defined a governed web environment containing an EC2 instance and security group. The template used the `WebAmiId` parameter to supply the Amazon Machine Image (AMI) for the EC2 instance. 【1-88d46b】
+The supplied CloudFormation template defined a governed web environment containing a security group and EC2 instance. The `WebServer` resource referenced the `WebAmiId` parameter to determine which Amazon Machine Image (AMI) would be used during deployment. 【1-9aebaf】
 
 ```yaml
 AWSTemplateFormatVersion: '2010-09-09'
@@ -119,26 +121,25 @@ Outputs:
     Value: !GetAtt WebServer.PublicDnsName
 ```
 
-#### Deployment Record
+### Deployment Record
 
-The deployment record supplied with the ticket contained the following information: 【2-ab057c】
+The deployment record supplied with the ticket identified the stack configuration used during the failed deployment. 【2-be4fc1】
 
 ```text
 Stack Name: bps-web-dev
 Operation: CREATE
 Region Used Today: us-west-2
-Last Successful Deployment: us-east-1, November 12
+Last Successful Deployment: us-east-1
 
-Parameters Supplied:
 EnvironmentName = bps-dev
 InstanceType = t3.micro
 WebAmiId = ami-0ab19379d1cbdcb2b
 OwnerTag = cloudops
 ```
 
-#### Stack Event Evidence
+### CloudFormation Stack Events
 
-**File:** bps-web-dev-events.log 【2-ab057c】
+**File:** bps-web-dev-events.log 【2-be4fc1】
 
 ```text
 14:21:28 CREATE_IN_PROGRESS bps-web-dev
@@ -170,30 +171,33 @@ The following resource(s) failed to create:
 14:22:09 ROLLBACK_COMPLETE bps-web-dev
 ```
 
-#### What the Provided Evidence Demonstrates
+### What the Provided Evidence Demonstrates
 
-The supplied evidence shows that:
+The provided evidence establishes the incident timeline and root cause investigation:
 
-- CloudFormation successfully created `WebSecurityGroup`. 【2-ab057c】
-- CloudFormation successfully processed the template structure. 【1-88d46b】【2-ab057c】
-- `WebServer` failed during EC2 instance creation. 【2-ab057c】
-- The supplied AMI value `ami-0ab19379d1cbdcb2b` could not be found. 【2-ab057c】
-- CloudFormation automatically initiated rollback. 【2-ab057c】
-- The stack reached `ROLLBACK_COMPLETE` and removed created resources. 【2-ab057c】
+- The stack deployment began successfully. 【2-be4fc1】
+- The `WebSecurityGroup` resource was created successfully. 【2-be4fc1】
+- The `WebServer` EC2 resource entered `CREATE_FAILED`. 【2-be4fc1】
+- AWS returned `InvalidAMIID.NotFound` for the supplied AMI value `ami-0ab19379d1cbdcb2b`. 【2-be4fc1】
+- CloudFormation automatically initiated rollback. 【2-be4fc1】
+- Previously created resources were deleted. 【2-be4fc1】
+- The stack reached `ROLLBACK_COMPLETE`. 【2-be4fc1】
 
 ---
 
 ## Learner Lab CLI Evidence
 
-The Learner Lab was used to reproduce a similar CloudFormation deployment failure, validate the troubleshooting process, and confirm the corrective action identified during the investigation.
+The Learner Lab environment was used to reproduce a similar deployment failure, validate the troubleshooting process, and confirm the corrective action using AWS CloudFormation and AWS CloudShell.
 
 ---
 
-### Intentional Failure Template
+### Step 1: Create a CloudFormation Template With an Intentional Failure
+
+#### Template Used
 
 **File:** `week13-iac-daniel-scurek.yaml`
 
-The following template intentionally introduced an invalid AMI identifier to reproduce the deployment failure.
+The following template intentionally used an invalid AMI identifier to reproduce a deployment failure similar to the Bright Path Services incident.
 
 ```yaml
 AWSTemplateFormatVersion: '2010-09-09'
@@ -232,42 +236,87 @@ Resources:
           Value: !Ref EnvironmentName
 
 Outputs:
+
   InstanceId:
     Description: EC2 Instance ID
     Value: !Ref AppServer
 ```
 
-### CloudShell Commands Used
+---
+
+### Step 2: Deploy the Failure Scenario
+
+#### Command Executed
 
 ```bash
 aws cloudformation create-stack \
   --stack-name week13-failure-demo \
   --template-body file://week13-iac-daniel-scurek.yaml
+```
 
+#### Output
+
+```text
+StackId:
+arn:aws:cloudformation:us-east-1:573077417977:stack/week13-failure-demo/...
+```
+
+#### What the Output Demonstrates
+
+CloudFormation accepted the template and initiated stack creation.
+
+---
+
+### Step 3: Review Stack Status
+
+#### Command Executed
+
+```bash
 aws cloudformation describe-stacks \
-  --stack-name week13-failure-demo
-
-aws cloudformation describe-stack-events \
   --stack-name week13-failure-demo
 ```
 
-### Failure Validation Output
+#### Output
 
 ```text
 Stack Name: week13-failure-demo
 Region: us-east-1
 
-Parameter Values:
 EnvironmentName = dev
 WebAmiId = ami-invalid123456789
 InstanceType = t3.micro
 OwnerTag = dscurek
 
-CREATE_IN_PROGRESS week13-failure-demo
+StackStatus:
+ROLLBACK_IN_PROGRESS
+```
 
-CREATE_IN_PROGRESS AppServer
+#### What the Output Demonstrates
 
-CREATE_FAILED AppServer
+The stack entered rollback during deployment and failed to complete successfully.
+
+---
+
+### Step 4: Review Failure Events
+
+#### Command Executed
+
+```bash
+aws cloudformation describe-stack-events \
+  --stack-name week13-failure-demo
+```
+
+#### Output
+
+```text
+CREATE_IN_PROGRESS
+week13-failure-demo
+
+CREATE_IN_PROGRESS
+AppServer
+
+CREATE_FAILED
+AppServer
 
 Resource handler returned message:
 
@@ -276,90 +325,108 @@ Resource handler returned message:
 (Service: Ec2, Status Code: 400,
 HandlerErrorCode: InvalidRequest)"
 
-ROLLBACK_IN_PROGRESS week13-failure-demo
+ROLLBACK_IN_PROGRESS
+week13-failure-demo
 
-ROLLBACK_COMPLETE week13-failure-demo
+ROLLBACK_COMPLETE
+week13-failure-demo
 ```
 
-### What the Failure Validation Demonstrates
+#### What the Output Demonstrates
 
-- CloudFormation accepted the template syntax.
-- The EC2 instance creation request reached AWS.
-- The invalid AMI value caused the deployment failure.
-- CloudFormation automatically entered rollback.
-- The behavior closely matched the failure pattern observed in the HarborTech ticket investigation.
+- CloudFormation successfully processed the template.
+- The `AppServer` deployment began.
+- The invalid AMI identifier caused EC2 instance creation to fail.
+- CloudFormation automatically performed rollback.
+- The stack reached `ROLLBACK_COMPLETE`.
 
 ---
 
-## Corrected Template
+### Step 5: Correct the Source Definition
 
-The template was corrected by replacing the hardcoded invalid AMI value with an AWS Systems Manager Parameter Store reference.
+#### Original Configuration
 
 ```yaml
-AWSTemplateFormatVersion: '2010-09-09'
-Description: Week 13 Infrastructure as Code Practice - Daniel Scurek
-
-Parameters:
-  EnvironmentName:
-    Type: String
-    Default: dev
-
-  InstanceType:
-    Type: String
-    Default: t3.micro
-
-  WebAmiId:
-    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
-    Default: /aws/service/ami-amazon-linux-latest/amzn2-ami-hvm-x86_64-gp2
-
-  OwnerTag:
-    Type: String
-    Default: dscurek
-
-Resources:
-
-  AppServer:
-    Type: AWS::EC2::Instance
-    Properties:
-      ImageId: !Ref WebAmiId
-      InstanceType: !Ref InstanceType
-      Tags:
-        - Key: Name
-          Value: Week13-AppServer
-        - Key: Owner
-          Value: !Ref OwnerTag
-        - Key: Environment
-          Value: !Ref EnvironmentName
-
-Outputs:
-  InstanceId:
-    Description: EC2 Instance ID
-    Value: !Ref AppServer
+WebAmiId:
+  Type: String
+  Default: ami-invalid123456789
 ```
 
-### CloudShell Commands Used
+#### Corrected Configuration
+
+```yaml
+WebAmiId:
+  Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+  Default: /aws/service/ami-amazon-linux-latest/amzn2-ami-hvm-x86_64-gp2
+```
+
+#### What Changed
+
+The template was updated to retrieve the current Amazon Linux 2 AMI from AWS Systems Manager Parameter Store rather than relying on a hardcoded invalid image identifier.
+
+---
+
+### Step 6: Remove the Failed Stack
+
+#### Commands Executed
 
 ```bash
 aws cloudformation delete-stack \
   --stack-name week13-failure-demo
+```
 
+```bash
 aws cloudformation wait stack-delete-complete \
   --stack-name week13-failure-demo
+```
 
+#### Output
+
+```text
+No output returned.
+```
+
+#### What the Output Demonstrates
+
+The failed stack was successfully removed from the environment before redeployment.
+
+---
+
+### Step 7: Deploy the Corrected Template
+
+#### Command Executed
+
+```bash
 aws cloudformation create-stack \
   --stack-name week13-fixed-demo \
   --template-body file://week13-iac-daniel-scurek.yaml
+```
 
+#### Output
+
+```text
+StackId:
+arn:aws:cloudformation:us-east-1:573077417977:stack/week13-fixed-demo/...
+```
+
+#### What the Output Demonstrates
+
+CloudFormation successfully initiated deployment of the corrected template.
+
+---
+
+### Step 8: Validate Successful Deployment
+
+#### Command Executed
+
+```bash
 aws cloudformation describe-stack-events \
   --stack-name week13-fixed-demo
 ```
 
-### Successful Deployment Output
+#### Output
 
 ```text
-Stack Name: week13-fixed-demo
-Region: us-east-1
-
 20:52:09 UTC
 CREATE_IN_PROGRESS week13-fixed-demo
 
@@ -387,23 +454,49 @@ ami-03d34309a549afaf1
 CREATE_COMPLETE week13-fixed-demo
 ```
 
-### What the Successful Deployment Demonstrates
+#### What the Output Demonstrates
 
-- AWS Systems Manager Parameter Store successfully resolved a valid AMI.
-- CloudFormation successfully created the EC2 instance.
+- AWS Systems Manager Parameter Store resolved a valid Amazon Linux AMI.
+- The EC2 instance was successfully created.
 - EC2 instance `i-00c8ff24c78085e7a` was provisioned.
+- CloudFormation completed deployment successfully.
 - The stack reached `CREATE_COMPLETE`.
-- Correcting the AMI source resolved the deployment failure.
+
+---
+
+### Step 9: Remove the Validation Environment
+
+#### Commands Executed
+
+```bash
+aws cloudformation delete-stack \
+  --stack-name week13-fixed-demo
+```
+
+```bash
+aws cloudformation wait stack-delete-complete \
+  --stack-name week13-fixed-demo
+```
+
+#### Output
+
+```text
+No output returned.
+```
+
+#### What the Output Demonstrates
+
+The validation environment was successfully removed and no cloud resources remained from the exercise.
 
 ---
 
 ## Evidence Correlation Summary
 
-The provided HarborTech evidence established the actual client incident. The CloudFormation template, deployment record, and stack events showed that the `WebServer` resource failed because the AMI value supplied through the `WebAmiId` parameter could not be found, resulting in an `InvalidAMIID.NotFound` error and triggering rollback. 【1-88d46b】【2-ab057c】
+The provided HarborTech evidence established the actual client incident. The CloudFormation template, deployment record, and stack events demonstrated that the `WebServer` resource failed because the AMI value supplied through the `WebAmiId` parameter could not be found. AWS returned an `InvalidAMIID.NotFound` error, causing CloudFormation to initiate rollback and ultimately reach `ROLLBACK_COMPLETE`. 【1-9aebaf】【2-be4fc1】
 
-The Learner Lab evidence was collected separately through AWS CloudShell to validate the investigative process. A CloudFormation template was intentionally configured with an invalid AMI identifier to reproduce a similar failure. CloudFormation produced a `CREATE_FAILED` event for the EC2 instance and automatically initiated rollback. After correcting the AMI source using AWS Systems Manager Parameter Store, the deployment completed successfully and the stack reached `CREATE_COMPLETE`.
+The Learner Lab evidence was collected independently through AWS CloudShell to validate the troubleshooting methodology. An intentionally invalid AMI value was introduced into a CloudFormation template to reproduce a similar deployment failure. The resulting CloudFormation events showed a `CREATE_FAILED` state for the EC2 instance followed by automatic rollback. After correcting the AMI source by using AWS Systems Manager Parameter Store, the deployment completed successfully and the EC2 instance was provisioned.
 
-The Learner Lab results were not used to determine what happened in the Bright Path Services environment. Instead, they were used to validate the troubleshooting approach, reproduce the failure mechanism, and confirm that correcting the AMI source resolved the deployment issue. Together, the provided evidence identified the root cause, while the Learner Lab evidence validated the corrective action through direct observation.
+The Learner Lab results were not used to determine what occurred in the Bright Path Services environment. Instead, they were used to validate the investigative process, reproduce the failure mechanism, and confirm that correcting the AMI source resolves the deployment issue. Together, the provided evidence identified the root cause, while the Learner Lab evidence verified the effectiveness of the corrective action through direct observation.
 
 ## Operational Analysis
 
