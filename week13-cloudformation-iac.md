@@ -199,39 +199,64 @@ The following template intentionally used an invalid AMI identifier to reproduce
 
 ```yaml
 AWSTemplateFormatVersion: '2010-09-09'
+
 Description: Week 13 Infrastructure as Code Practice - Daniel Scurek
 
 Parameters:
+
   EnvironmentName:
     Type: String
     Default: dev
+    AllowedValues:
+      - dev
+      - test
+      - prod
 
   InstanceType:
     Type: String
     Default: t3.micro
+    AllowedValues:
+      - t3.micro
+      - t3.small
 
   WebAmiId:
-    Type: String
-    Default: ami-invalid123456789
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/amzn2-ami-hvm-x86_64-gp2
 
   OwnerTag:
     Type: String
     Default: dscurek
+    MinLength: 3
+    MaxLength: 20
 
 Resources:
 
   AppServer:
     Type: AWS::EC2::Instance
+
     Properties:
-      ImageId: !Ref WebAmiId
+      ImageId: ami-1234567890invalid
       InstanceType: !Ref InstanceType
+
+      MetadataOptions:
+        HttpTokens: required
+        HttpEndpoint: enabled
+
       Tags:
         - Key: Name
           Value: Week13-AppServer
+
         - Key: Owner
           Value: !Ref OwnerTag
+
         - Key: Environment
           Value: !Ref EnvironmentName
+
+        - Key: ManagedBy
+          Value: CloudFormation
+
+        - Key: Project
+          Value: Week13-IaC
 
 Outputs:
 
