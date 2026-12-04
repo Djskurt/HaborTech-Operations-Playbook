@@ -37,9 +37,72 @@ This ticket demonstrates how virtualization enables organizations to rapidly dep
 The investigation highlighted an important principle of virtualization: successful deployment of a virtual machine does not guarantee successful deployment of the applications running inside it. Administrators must validate both the infrastructure layer and the guest operating system configuration to ensure that automated provisioning processes complete as intended. This incident demonstrates how a small error in a deployment definition can be replicated across every future virtual machine created from the same template until the source configuration is corrected.
 ## Evidence Reviewed
 
+### Client-Provided Deployment Definition
+
+The client supplied the CloudFormation template ht-07-silverlake-travel.yaml, which was deployed without modification to reproduce the reported issue before troubleshooting began. The template defined the complete environment used by the itinerary portal, including an Amazon VPC, public subnet, route table, security group, Amazon S3 bucket, and Amazon EC2 web server. The EC2 instance relied on a UserData script to automatically install and configure the web application during deployment. 【1-4209d9】
+
+<details>
+<summary>Original Client Template (Relevant UserData Section)</summary>
+
+```yaml
+UserData:
+  Fn::Base64: !Sub |
+    #!/bin/bash
+    dnf install -y htpd
+    systemctl enable --now httpd
+    echo "HarborTech client site for ${ClientName} is healthy." > /var/www/html/index.html
+    echo "catalog entry one" > /tmp/catalog.txt
+    aws s3 cp /tmp/catalog.txt s3://ht-${StudentTag}-assets-${AWS::AccountId}/catalog/catalog.txt
+    logger -t harbortech "baseline web environment initialized"
+```
+
+</details>
+
+Analysis:
+
+The template established the expected architecture and became the primary source of evidence once infrastructure validation confirmed that the network and AWS resources were functioning correctly. Review of the EC2 UserData script identified that the Apache installation command referenced `htpd` rather than `httpd`, preventing the web server from being installed during provisioning. This finding aligned with the client's report that the itinerary portal was unavailable and that the required web software did not appear to be installed. 【1-4209d9】
+
+---
+
+### Proposed Template Correction
+
+The root cause was isolated to the EC2 UserData installation command.
+
+**Incorrect Configuration**
+
+```bash
+dnf install -y htpd
+```
+
+**Correct Configuration**
+
+```bash
+dnf install -y httpd
+```
+
+**Corrected UserData Section**
+
+```yaml
+UserData:
+  Fn::Base64: !Sub |
+    #!/bin/bash
+    dnf install -y httpd
+    systemctl enable --now httpd
+    echo "HarborTech client site for ${ClientName} is healthy." > /var/www/html/index.html
+    echo "catalog entry one" > /tmp/catalog.txt
+    aws s3 cp /tmp/catalog.txt s3://ht-${StudentTag}-assets-${AWS::AccountId}/catalog/catalog.txt
+    logger -t harbortech "baseline web environment initialized"
+```
+
+Analysis:
+
+The invalid package name prevented Apache from being installed during the automated provisioning process. Because the package installation failed, the subsequent service startup command could not successfully start the web server. Updating the UserData definition ensures that future CloudFormation deployments install the correct package and provision a functioning web server without requiring manual intervention. 【1-4209d9】
+
+---
+
 ### Client-Provided Evidence
 
-The client reported that every connection attempt to the itinerary portal was immediately refused after the environment was deployed. According to the support request, the web application was expected to be installed automatically during provisioning, but a technician's inspection indicated that the required web software did not appear to be installed. The environment was described as a single Amazon EC2 web server deployed within a public subnet and a private Amazon S3 bucket containing client assets. This information established the initial investigation scope and suggested that the issue could be related to automated software installation rather than infrastructure deployment.
+The client reported that every connection attempt to the itinerary portal was immediately refused after deployment. According to the support request, the web application was expected to be installed automatically during provisioning, but a technician's inspection indicated that the required web software did not appear to be installed. The environment consisted of a single Amazon EC2 web server deployed in a public subnet and a private Amazon S3 bucket containing client assets. This report established the investigation scope and suggested that the issue was likely related to the automated provisioning process rather than resource deployment.
 
 ---
 
@@ -213,16 +276,22 @@ The instance reported an Online status through Systems Manager. This confirmed t
 
 After infrastructure and networking were ruled out, the automated provisioning process defined in the CloudFormation template was reviewed.
 
-UserData Configuration:
+Command:
 
-```bash
-dnf install -y htpd
+```yaml
+UserData:
+  Fn::Base64: !Sub |
+    #!/bin/bash
+    dnf install -y htpd
 ```
 
 Expected Configuration:
 
-```bash
-dnf install -y httpd
+```yaml
+UserData:
+  Fn::Base64: !Sub |
+    #!/bin/bash
+    dnf install -y httpd
 ```
 
 Analysis:
