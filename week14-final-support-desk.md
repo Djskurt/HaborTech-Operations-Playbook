@@ -363,4 +363,21 @@ After updating the template, the environment should be redeployed in a controlle
 
 By correcting the source template rather than applying a one-time manual fix to the EC2 instance, HarborTech ensures that future Silverlake Travel deployments remain consistent, repeatable, and aligned with Infrastructure as Code best practices.
 
+## Escalation Notes
+
+Escalation is recommended because the defective deployment template (`ht-07-silverlake-travel.yaml`) will reproduce the itinerary portal outage across every future environment provisioned from the same source definition until corrected. The evidence shows that while the CloudFormation stack (`ht-scurek-d-final`) reached `CREATE_COMPLETE` and the EC2 instance (`i-032b070c24c3ec82c`) deployed in a running state with valid network and security group configurations, the `UserData` provisioning script attempted to install `htpd` instead of `httpd`. Because the package name was invalid, the Apache web server never installed or started, resulting in immediate connection refusals on port 80 and forcing Silverlake Travel staff into manual spreadsheet workarounds.
+
+As a Cloud Operations Intern, I do not have authority to modify production Infrastructure as Code (IaC) templates, update client deployment standards, or authorize live stack redeployments. My responsibility is to document the observed failure, isolate and validate the supported root cause, and escalate the findings to the appropriate cloud engineering or infrastructure team for review. The evidence supports escalation for template remediation and controlled redeployment so future deployments provision a functioning web server automatically.
+
+### Escalation Items
+
+- Update the EC2 `UserData` installation command in `ht-07-silverlake-travel.yaml` from `dnf install -y htpd` to `dnf install -y httpd`.
+- Validate that the updated CloudFormation template installs Apache and starts the web service automatically in a controlled test environment.
+- Redeploy the corrected stack for Silverlake Travel and verify HTTP connectivity on port 80 before retiring manual workarounds.
+- Review automated provisioning validation checks to catch package installation failures during deployment.
+
+### Supported Escalation Reason
+
+The escalation is preventative and operational rather than security-related. No evidence of unauthorized activity, account compromise, malicious actions, or IAM/security group policy violations was identified during the investigation. Escalation is required because the source CloudFormation template contains a provisioning defect that causes immediate application unavailability upon deployment and must be corrected by engineering before reuse.
+
 
