@@ -351,9 +351,16 @@ To validate the finding, the correct package was manually installed using `dnf i
 The root cause of the incident was therefore traced to a defect in the Infrastructure as Code definition rather than the deployed AWS resources themselves. Because the error existed within the CloudFormation template, every future deployment using the same template would reproduce the same outage until the UserData configuration was corrected. Updating the template from `dnf install -y htpd` to `dnf install -y httpd` permanently resolves the issue and ensures that subsequent deployments provision a fully functional web server automatically.
 
 
-
-
-
 Analysis:
 
 The successful installation of the Apache packages confirmed that the deployment failure was directly related to the incorrect package name specified in the UserData script. The corrective action required updating the CloudFormation template so future deployments would install `httpd` instead of attempting to install the invalid `htpd` package.
+
+## Recommendation
+
+The recommended course of action is to update the CloudFormation template used to deploy the Silverlake Travel environment by correcting the EC2 UserData installation command from `dnf install -y htpd` to `dnf install -y httpd`. This change addresses the root cause identified during the investigation and ensures that the Apache web server is installed successfully during automated provisioning. Because the defect exists within the deployment definition rather than the deployed infrastructure, correcting the template prevents the same outage from recurring in future deployments.
+
+After updating the template, the environment should be redeployed in a controlled validation environment and tested using the same HTTP connectivity check performed during the investigation. Successful deployment should result in the Apache package being installed automatically, the web service starting during provisioning, and HTTP requests to the web server returning a valid response. This approach directly supports the client's requirement for automated installation and eliminates the need for manual intervention after deployment.
+
+By correcting the source template rather than applying a one-time manual fix to the EC2 instance, HarborTech ensures that future Silverlake Travel deployments remain consistent, repeatable, and aligned with Infrastructure as Code best practices.
+
+
