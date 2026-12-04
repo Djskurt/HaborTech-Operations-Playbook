@@ -352,6 +352,8 @@ The root cause of the incident was therefore traced to a defect in the Infrastru
 
 
 
+
+
 Analysis:
 
 The successful installation of the Apache packages confirmed that the deployment failure was directly related to the incorrect package name specified in the UserData script. The corrective action required updating the CloudFormation template so future deployments would install `httpd` instead of attempting to install the invalid `htpd` package.
