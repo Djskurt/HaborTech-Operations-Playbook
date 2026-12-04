@@ -35,3 +35,239 @@ The outage prevented <u>Silverlake Travel</u> agents from accessing the itinerar
 This ticket demonstrates how virtualization enables organizations to rapidly deploy complete application environments using Infrastructure as Code (IaC) and cloud-based virtual machines. The itinerary portal was hosted on an Amazon EC2 instance, which functions as a virtual server running on shared AWS infrastructure. Although the virtual machine itself was successfully provisioned and reached a running state, a configuration error in the automated provisioning process prevented the required web server software from being installed. As a result, the virtualized infrastructure existed and was operational, but the hosted application remained unavailable to users.
 
 The investigation highlighted an important principle of virtualization: successful deployment of a virtual machine does not guarantee successful deployment of the applications running inside it. Administrators must validate both the infrastructure layer and the guest operating system configuration to ensure that automated provisioning processes complete as intended. This incident demonstrates how a small error in a deployment definition can be replicated across every future virtual machine created from the same template until the source configuration is corrected.
+## Evidence Reviewed
+
+### Client-Provided Evidence
+
+The client reported that every connection attempt to the itinerary portal was immediately refused after the environment was deployed. According to the support request, the web application was expected to be installed automatically during provisioning, but a technician's inspection indicated that the required web software did not appear to be installed. The environment was described as a single Amazon EC2 web server deployed within a public subnet and a private Amazon S3 bucket containing client assets. This information established the initial investigation scope and suggested that the issue could be related to automated software installation rather than infrastructure deployment.
+
+---
+
+### Learner Lab Evidence
+
+#### Step 1: Verify Deployment Status and Capture Stack Outputs
+
+The first objective was to confirm that the CloudFormation deployment completed successfully and to identify the resources created by the template.
+
+Command:
+
+```bash
+aws cloudformation describe-stacks \
+  --stack-name ht-scurek-d-final \
+  --query 'Stacks[0].{Name:StackName,Status:StackStatus,Outputs:Outputs}' \
+  --output json
+```
+
+Output:
+
+```json
+{
+  "Name": "ht-scurek-d-final",
+  "Status": "CREATE_COMPLETE",
+  "Outputs": [
+    {
+      "OutputKey": "WebInstanceId",
+      "OutputValue": "i-032b070c24c3ec82c"
+    },
+    {
+      "OutputKey": "WebPrivateIp",
+      "OutputValue": "10.60.10.57"
+    },
+    {
+      "OutputKey": "BucketName",
+      "OutputValue": "ht-scurek-d-assets-573077417977"
+    }
+  ]
+}
+```
+
+Analysis:
+
+The CloudFormation stack reached `CREATE_COMPLETE`, confirming that AWS successfully provisioned all infrastructure defined within the template. The outputs identified the EC2 instance used to host the itinerary portal and the private S3 bucket used to store client assets. This established that resource creation succeeded and that troubleshooting should focus on the deployed environment itself.
+
+---
+
+#### Step 2: Verify EC2 Instance Health and Network Assignment
+
+The next step was to determine whether the web server was running and accessible.
+
+Command:
+
+```bash
+aws ec2 describe-instances --filters "$FILTER" \
+--query 'Reservations[].Instances[].{Id:InstanceId,Subnet:SubnetId,Public:PublicIpAddress,Private:PrivateIpAddress,Profile:IamInstanceProfile.Arn,State:State.Name}'
+```
+
+Output:
+
+```json
+[
+  {
+    "Id": "i-032b070c24c3ec82c",
+    "Subnet": "subnet-024f1f2ba879b4815",
+    "Public": "54.211.227.11",
+    "Private": "10.60.10.57",
+    "Profile": "arn:aws:iam::<ACCOUNT_ID>:instance-profile/LabInstanceProfile",
+    "State": "running"
+  }
+]
+```
+
+Analysis:
+
+The EC2 instance was in a running state and had been assigned both private and public IP addresses. Because the server was operational and publicly reachable, the issue was unlikely to be caused by a failed EC2 deployment.
+
+---
+
+#### Step 3: Reproduce the Client's Reported Symptom
+
+Once the public IP address was identified, a direct HTTP request was made to reproduce the client's complaint.
+
+Command:
+
+```bash
+curl -I --max-time 10 http://54.211.227.11/
+```
+
+Output:
+
+```text
+curl: (7) Failed to connect to 54.211.227.11:80 after 0 ms: Could not connect to server
+```
+
+Analysis:
+
+The connection attempt failed immediately, matching the behavior described in the support request. This confirmed that the itinerary portal was unavailable and established a repeatable test that could later be used to verify remediation efforts.
+
+---
+
+#### Step 4: Verify Security Group Configuration
+
+The security group was examined to determine whether inbound HTTP traffic was being blocked.
+
+Command:
+
+```bash
+aws ec2 describe-security-groups --filters "$FILTER" \
+--query 'SecurityGroups[].{Id:GroupId,Ingress:IpPermissions}'
+```
+
+Output:
+
+```json
+[
+  {
+    "Id": "sg-019c400660f560a37",
+    "Ingress": [
+      {
+        "IpProtocol": "tcp",
+        "FromPort": 80,
+        "ToPort": 80,
+        "IpRanges": [
+          {
+            "Description": "Client web traffic",
+            "CidrIp": "0.0.0.0/0"
+          }
+        ]
+      }
+    ]
+  }
+]
+```
+
+Analysis:
+
+The security group explicitly allowed inbound HTTP traffic from any IPv4 address. Because port 80 was open and the instance possessed a public IP address, the immediate connection failure was unlikely to be caused by security group restrictions.
+
+---
+
+#### Step 5: Verify Systems Manager Connectivity
+
+The AWS Systems Manager status of the instance was reviewed to confirm that the operating system was functional and manageable.
+
+Command:
+
+```bash
+aws ssm describe-instance-information \
+--query 'InstanceInformationList[].{Id:InstanceId,Ping:PingStatus}'
+```
+
+Output:
+
+```json
+[
+  {
+    "Id": "i-032b070c24c3ec82c",
+    "Ping": "Online"
+  }
+]
+```
+
+Analysis:
+
+The instance reported an Online status through Systems Manager. This confirmed that the operating system was still running properly and that the issue was isolated to application deployment rather than instance health.
+
+---
+
+#### Step 6: Review the UserData Configuration
+
+After infrastructure and networking were ruled out, the automated provisioning process defined in the CloudFormation template was reviewed.
+
+UserData Configuration:
+
+```bash
+dnf install -y htpd
+```
+
+Expected Configuration:
+
+```bash
+dnf install -y httpd
+```
+
+Analysis:
+
+A typographical error was identified within the EC2 UserData script. The package installation command referenced `htpd`, which is not a valid package name on Amazon Linux. Because the installation command failed during provisioning, the Apache web server was never installed, preventing the itinerary portal from accepting HTTP connections.
+
+---
+
+#### Step 7: Validate the Root Cause
+
+To verify the finding, the correct Apache package was manually installed on the instance.
+
+Command:
+
+```bash
+sudo dnf install -y httpd
+```
+
+Output:
+
+```text
+Installed:
+httpd-2.4.71
+httpd-core-2.4.71
+httpd-tools-2.4.71
+...
+Complete!
+```
+
+Verification Command:
+
+```bash
+rpm -qa | grep httpd
+```
+
+Output:
+
+```text
+httpd-filesystem-2.4.71-1.amzn2023.0.1.noarch
+httpd-tools-2.4.71-1.amzn2023.0.1.x86_64
+httpd-core-2.4.71-1.amzn2023.0.1.x86_64
+generic-logos-httpd-18.0.0-12.amzn2023.0.3.noarch
+httpd-2.4.71-1.amzn2023.0.1.x86_64
+```
+
+Analysis:
+
+The successful installation of the Apache packages confirmed that the deployment failure was directly related to the incorrect package name specified in the UserData script. The corrective action required updating the CloudFormation template so future deployments would install `httpd` instead of attempting to install the invalid `htpd` package.
