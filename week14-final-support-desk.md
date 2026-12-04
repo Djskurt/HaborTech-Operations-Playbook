@@ -1,4 +1,4 @@
-# Week 14 Final Support Desk
+<img width="2337" height="2268" alt="image" src="https://github.com/user-attachments/assets/65cfb66e-d682-4a50-9028-039de5a43a4e" /># Week 14 Final Support Desk
 ## HarborTech Ticket Summary
 **TKT-2026-1407:** <u>Silverlake Travel</u>, a travel agency supporting corporate accounts, reported that all connections to its itinerary portal were being refused immediately after deployment. The client expected the web application to be installed automatically during provisioning, but initial inspection indicated that the required web server software was not present. The deployed environment consisted of a single Amazon EC2 web server in a public subnet and a private Amazon S3 bucket containing client assets. Investigation confirmed that the CloudFormation stack deployed successfully and the EC2 instance was running with a public IP address, but the website remained inaccessible over HTTP. Further analysis identified a defect within the EC2 UserData configuration where the Apache installation command referenced `htpd` instead of `httpd`. Because the package name was invalid, the Apache web server was never installed during deployment, preventing the itinerary portal from accepting connections on port 80. The corrective action required updating the CloudFormation template so future deployments would install the correct package and provision the web server successfully.
 ## Client Impact
@@ -336,6 +336,21 @@ httpd-core-2.4.71-1.amzn2023.0.1.x86_64
 generic-logos-httpd-18.0.0-12.amzn2023.0.3.noarch
 httpd-2.4.71-1.amzn2023.0.1.x86_64
 ```
+## Operational Analysis
+
+The investigation followed a structured approach that focused on validating the deployed environment before reviewing the CloudFormation template. Initial evidence confirmed that the CloudFormation stack successfully reached `CREATE_COMPLETE`, indicating that AWS successfully provisioned the infrastructure defined within the template. The EC2 instance was found to be running, assigned both private and public IP addresses, and associated with the expected IAM instance profile. These findings eliminated the possibility of a failed deployment or missing compute resources as the root cause.
+
+Network connectivity was then evaluated. The assigned security group permitted inbound HTTP traffic on TCP port 80 from `0.0.0.0/0`, and the web server resided in a public subnet with internet connectivity. Despite the infrastructure appearing healthy, an HTTP request to the public IP address failed immediately with a connection error rather than a timeout. This behavior indicated that the server itself was reachable, but no application was accepting connections on port 80.
+
+Additional validation through AWS Systems Manager confirmed that the instance was online and manageable. Because the operating system was accessible and the networking configuration was functioning as expected, the investigation shifted away from infrastructure and focused on the automated provisioning process executed during instance launch.
+
+Review of the CloudFormation template identified a typographical error within the EC2 UserData configuration. The deployment attempted to install the package `htpd` rather than the correct Apache package `httpd`. Because the specified package did not exist, the automated installation process failed during provisioning. As a result, the Apache web server was never installed, and the subsequent service startup command could not successfully launch the web service required by the itinerary portal.
+
+To validate the finding, the correct package was manually installed using `dnf install -y httpd`, and package verification confirmed that the Apache components were successfully installed on the instance. This confirmed that the deployment failure was directly related to the incorrect package name specified in the template and not to any underlying infrastructure, networking, storage, or IAM configuration issue.
+
+The root cause of the incident was therefore traced to a defect in the Infrastructure as Code definition rather than the deployed AWS resources themselves. Because the error existed within the CloudFormation template, every future deployment using the same template would reproduce the same outage until the UserData configuration was corrected. Updating the template from `dnf install -y htpd` to `dnf install -y httpd` permanently resolves the issue and ensures that subsequent deployments provision a fully functional web server automatically.
+
+
 
 Analysis:
 
