@@ -96,8 +96,7 @@ UserData:
 
 Analysis:
 
-The invalid package name prevented Apache from being installed during the automated provisioning process. Because the package installation failed, the subsequent service startup command could not successfully start the web server. Updating the UserData definition ensures that future CloudFormation deployments install the correct package and provision a functioning web server without requiring manual intervention. 【1-4209d9】
-
+The invalid package name prevented Apache from being installed during the automated provisioning process. Because the package installation failed, the subsequent service startup command could not successfully start the web server. Updating the UserData definition ensures that future CloudFormation deployments install the correct package and provision a functioning web server without requiring manual intervention. 
 ---
 
 ### Client-Provided Evidence
