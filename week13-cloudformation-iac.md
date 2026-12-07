@@ -343,7 +343,7 @@ AppServer
 
 Resource handler returned message:
 
-"Invalid id: 'ami-invalid123456789'
+"Invalid id: 'ami-123456789invalid'
 (expecting 'ami-...')
 (Service: Ec2, Status Code: 400,
 HandlerErrorCode: InvalidRequest)"
