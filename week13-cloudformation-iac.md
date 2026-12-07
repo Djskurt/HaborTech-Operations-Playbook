@@ -235,7 +235,7 @@ Resources:
     Type: AWS::EC2::Instance
 
     Properties:
-      ImageId: ami-1234567890invalid
+      ImageId: ami-123456789invalid
       InstanceType: !Ref InstanceType
 
       MetadataOptions:
